@@ -1,0 +1,84 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/JavascriptDev347/granthub.git/internal/config"
+	"github.com/JavascriptDev347/granthub.git/internal/database"
+	"github.com/JavascriptDev347/granthub.git/internal/router"
+	"github.com/JavascriptDev347/granthub.git/package/health"
+	"github.com/JavascriptDev347/granthub.git/package/logger"
+	"github.com/gofiber/fiber/v3"
+	"golang.org/x/sync/errgroup"
+)
+
+const shutdownTimeout = 15 * time.Second
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx)
+	stop()
+
+	if err != nil {
+		slog.Error("server xato bilan to'xtadi", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+
+	logger.Setup(cfg.LogLevel, cfg.Environment)
+
+	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("database: %w", err)
+	}
+	defer pool.Close()
+
+	app := router.New(router.Dependencies{
+		Health: health.NewHandler(
+			health.Checker{Name: "postgres", Check: pool.Ping},
+		),
+	})
+
+	return serve(ctx, app, cfg.HTTPAddr)
+}
+
+// serve HTTP serverni yuritadi va ctx bekor bo'lganda toza to'xtatadi.
+func serve(ctx context.Context, app *fiber.App, addr string) error {
+	group, groupCtx := errgroup.WithContext(ctx)
+
+	group.Go(func() error {
+		slog.Info("server ishga tushmoqda", "addr", addr)
+		if err := app.Listen(addr, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
+			return fmt.Errorf("listen: %w", err)
+		}
+		return nil
+	})
+
+	group.Go(func() error {
+		<-groupCtx.Done()
+		slog.Info("server to'xtatilmoqda")
+
+		// ctx bu paytda bekor bo'lgan, shuning uchun yangi context olinadi.
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+
+		if err := app.ShutdownWithContext(shutdownCtx); err != nil {
+			return fmt.Errorf("shutdown: %w", err)
+		}
+		return nil
+	})
+
+	return group.Wait()
+}
