@@ -1,0 +1,22 @@
+{
+  "BAD_REQUEST": "So'rov noto'g'ri tuzilgan",
+  "BODY_TOO_LARGE": "So'rov hajmi juda katta",
+  "CONFLICT": "Amal joriy holatga zid",
+  "FORBIDDEN": "Bu amal uchun ruxsatingiz yo'q",
+  "INTERNAL_ERROR": "Xatolik yuz berdi, keyinroq urinib ko'ring",
+  "METHOD_NOT_ALLOWED": "Bu manzil uchun metod noto'g'ri",
+  "NOT_FOUND": "Ma'lumot topilmadi",
+  "ROUTE_NOT_FOUND": "Bunday manzil yo'q",
+  "UNAUTHORIZED": "Tizimga kirish kerak",
+  "VALIDATION_FAILED": "Ma'lumotlar noto'g'ri to'ldirilgan",
+
+  "validation.email": "Email noto'g'ri yozilgan",
+  "validation.invalid": "Qiymat noto'g'ri",
+  "validation.len": "Uzunligi {param} ta belgi bo'lishi kerak",
+  "validation.max": "Eng ko'pi bilan {param} bo'lishi kerak",
+  "validation.max_length": "Eng ko'pi bilan {param} ta belgi bo'lishi kerak",
+  "validation.min": "Kamida {param} bo'lishi kerak",
+  "validation.min_length": "Kamida {param} ta belgi bo'lishi kerak",
+  "validation.oneof": "Ruxsat etilgan qiymatlar: {param}",
+  "validation.required": "Majburiy maydon"
+}

@@ -1,0 +1,22 @@
+{
+  "BAD_REQUEST": "The request is malformed",
+  "BODY_TOO_LARGE": "The request body is too large",
+  "CONFLICT": "The action conflicts with the current state",
+  "FORBIDDEN": "You do not have permission for this action",
+  "INTERNAL_ERROR": "Something went wrong, please try again later",
+  "METHOD_NOT_ALLOWED": "This method is not allowed for this address",
+  "NOT_FOUND": "Resource not found",
+  "ROUTE_NOT_FOUND": "This address does not exist",
+  "UNAUTHORIZED": "You need to sign in",
+  "VALIDATION_FAILED": "Some fields are filled in incorrectly",
+
+  "validation.email": "Must be a valid email address",
+  "validation.invalid": "Invalid value",
+  "validation.len": "Must be exactly {param} characters long",
+  "validation.max": "Must be at most {param}",
+  "validation.max_length": "Must be at most {param} characters long",
+  "validation.min": "Must be at least {param}",
+  "validation.min_length": "Must be at least {param} characters long",
+  "validation.oneof": "Allowed values: {param}",
+  "validation.required": "This field is required"
+}

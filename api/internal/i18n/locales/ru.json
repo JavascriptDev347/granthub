@@ -1,0 +1,22 @@
+{
+  "BAD_REQUEST": "Запрос составлен неверно",
+  "BODY_TOO_LARGE": "Слишком большой размер запроса",
+  "CONFLICT": "Действие противоречит текущему состоянию",
+  "FORBIDDEN": "У вас нет прав на это действие",
+  "INTERNAL_ERROR": "Произошла ошибка, попробуйте позже",
+  "METHOD_NOT_ALLOWED": "Метод не поддерживается для этого адреса",
+  "NOT_FOUND": "Данные не найдены",
+  "ROUTE_NOT_FOUND": "Такого адреса нет",
+  "UNAUTHORIZED": "Необходимо войти в систему",
+  "VALIDATION_FAILED": "Некоторые поля заполнены неверно",
+
+  "validation.email": "Некорректный адрес электронной почты",
+  "validation.invalid": "Некорректное значение",
+  "validation.len": "Длина должна быть {param} симв.",
+  "validation.max": "Должно быть не больше {param}",
+  "validation.max_length": "Не более {param} симв.",
+  "validation.min": "Должно быть не меньше {param}",
+  "validation.min_length": "Не менее {param} симв.",
+  "validation.oneof": "Допустимые значения: {param}",
+  "validation.required": "Обязательное поле"
+}

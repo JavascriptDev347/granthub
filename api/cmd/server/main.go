@@ -11,6 +11,7 @@ import (
 
 	"github.com/JavascriptDev347/granthub.git/internal/config"
 	"github.com/JavascriptDev347/granthub.git/internal/database"
+	"github.com/JavascriptDev347/granthub.git/internal/i18n"
 	"github.com/JavascriptDev347/granthub.git/internal/router"
 	"github.com/JavascriptDev347/granthub.git/package/health"
 	"github.com/JavascriptDev347/granthub.git/package/logger"
@@ -38,6 +39,10 @@ func run(ctx context.Context) error {
 	}
 
 	logger.Setup(cfg.LogLevel, cfg.Environment)
+	translator, err := i18n.NewTranslator()
+	if err != nil {
+		return fmt.Errorf("i18n: %w", err)
+	}
 
 	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -49,6 +54,7 @@ func run(ctx context.Context) error {
 		Health: health.NewHandler(
 			health.Checker{Name: "postgres", Check: pool.Ping},
 		),
+		Translator: translator,
 	})
 
 	return serve(ctx, app, cfg.HTTPAddr)
