@@ -20,15 +20,26 @@ help:
 	@echo make migrate-create   - yangi migratsiya, NAME=create_users
 	@echo make check            - fmt, vet, test, build
 	@echo make tidy             - go.mod ni tozalash
+	@echo make swagger          - swagger hujjatini yangilash
+	@echo make swagger-install  - swag ni ornatish, bir marta
 
 # --- Hammasi birga ---
 
 .PHONY: dev air-install
-dev: up migrate-up
+dev: swagger up migrate-up
 	cd api && air
 
 air-install:
 	go install github.com/air-verse/air@v1.68.0
+
+
+.PHONY: swagger swagger-install
+swagger:
+	cd api && swag init -g cmd/server/main.go -o docs --parseInternal
+
+swagger-install:
+	go install github.com/swaggo/swag/cmd/swag@v1.16.6
+
 # --- Infra ---
 
 .PHONY: up down ps logs db

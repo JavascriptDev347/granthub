@@ -1,0 +1,202 @@
+package service
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/big"
+	"time"
+
+	"github.com/JavascriptDev347/granthub.git/internal/cache"
+	"github.com/JavascriptDev347/granthub.git/internal/domain"
+	"github.com/JavascriptDev347/granthub.git/internal/email"
+	"github.com/JavascriptDev347/granthub.git/internal/logging"
+	"github.com/JavascriptDev347/granthub.git/internal/repository"
+)
+
+const (
+	otpTTL         = 5 * time.Minute
+	otpMaxAttempts = 5
+)
+
+// PasswordHasher va OtpSender service'ga kerakli narsalar ro'yxati.
+// Testda ularning o'rniga soxtasi beriladi.
+type PasswordHasher interface {
+	Hash(password string) (string, error)
+	Verify(password, encoded string) (bool, error)
+}
+
+type OtpSender interface {
+	SendOtp(ctx context.Context, data email.OtpData) error
+}
+
+type UserService struct {
+	userRepository repository.UserRepository
+	cache          cache.Cache
+	passwordHasher PasswordHasher
+	otpSender      OtpSender
+}
+
+func NewUserService(
+	userRepository repository.UserRepository,
+	cache cache.Cache,
+	passwordHasher PasswordHasher,
+	otpSender OtpSender,
+) *UserService {
+	return &UserService{
+		userRepository: userRepository,
+		cache:          cache,
+		passwordHasher: passwordHasher,
+		otpSender:      otpSender,
+	}
+}
+
+// Register avval xatni yuboradi, keyin foydalanuvchini saqlaydi.
+// Xat ketmasa bazada yarim ochilgan hisob qolmaydi va foydalanuvchi
+// shu email bilan bemalol qayta urinadi.
+func (service *UserService) Register(ctx context.Context, user *domain.User, password string) error {
+
+	_, errorFindByEmail := service.userRepository.FindByEmail(ctx, user.Email)
+	if errorFindByEmail == nil {
+		return domain.NewError(domain.ErrConflict, "EMAIL_TAKEN")
+	}
+
+	if !errors.Is(errorFindByEmail, domain.ErrNotFound) {
+		return fmt.Errorf("userService.Register: %w", errorFindByEmail)
+	}
+
+	passwordHash, errorPassHasher := service.passwordHasher.Hash(password)
+	if errorPassHasher != nil {
+		return fmt.Errorf("userService.Register password hasher: %w", errorPassHasher)
+	}
+
+	user.PasswordHash = passwordHash
+	user.Status = domain.UserStatusPending
+	if errorSendOtpEmail := service.sendOtpEmail(ctx, user); errorSendOtpEmail != nil {
+		return fmt.Errorf("userService.Register sendOtpEmail: %w", errorSendOtpEmail)
+	}
+
+	if err := service.userRepository.Create(ctx, user); err != nil {
+		return fmt.Errorf("userService.Register: %w", err)
+	}
+
+	slog.InfoContext(ctx, "foydalanuvchi ro'yxatdan o'tdi", "user_id", user.ID, "email", logging.MaskEmail(user.Email))
+
+	return nil
+}
+
+// ActivateUser kodni tekshiradi va hisobni faollashtiradi.
+func (s *UserService) ActivateUser(ctx context.Context, userEmail, otp string) (*domain.User, error) {
+	if err := s.verifyOtp(ctx, userEmail, otp); err != nil {
+		return nil, fmt.Errorf("userService.ActivateUser: %w", err)
+	}
+
+	if err := s.userRepository.ActivateUser(ctx, userEmail); err != nil {
+		return nil, fmt.Errorf("userService.ActivateUser: %w", err)
+	}
+
+	user, err := s.userRepository.FindByEmail(ctx, userEmail)
+	if err != nil {
+		return nil, fmt.Errorf("userService.ActivateUser: %w", err)
+	}
+
+	return user, nil
+}
+
+// ResendOtp faqat hali tasdiqlanmagan hisobga yangi kod yuboradi.
+func (s *UserService) ResendOtp(ctx context.Context, userEmail string) error {
+	user, err := s.userRepository.FindByEmail(ctx, userEmail)
+	if err != nil {
+		return fmt.Errorf("userService.ResendOtp: %w", err)
+	}
+	if user.Status != domain.UserStatusPending {
+		return domain.NewError(domain.ErrConflict, "USER_ALREADY_ACTIVE")
+	}
+
+	if err := s.sendOtpEmail(ctx, user); err != nil {
+		return fmt.Errorf("userService.ResendOtp: %w", err)
+	}
+	return nil
+}
+
+func (s *UserService) sendOtpEmail(ctx context.Context, user *domain.User) error {
+	otp, err := generateOtp()
+	if err != nil {
+		return err
+	}
+	// Redis'da kodning o'zi emas, hash'i turadi.
+	otpHash, err := s.passwordHasher.Hash(otp)
+	if err != nil {
+		return err
+	}
+
+	// Yangi kod eski urinishlar sanog'ini ham tozalaydi.
+	if err := s.cache.Delete(ctx, cache.OtpAttemptsByUserEmailKey(user.Email)); err != nil {
+		return err
+	}
+	if err := s.cache.Set(ctx, cache.OtpByUserEmailKey(user.Email), otpHash, otpTTL); err != nil {
+		return err
+	}
+
+	if err := s.otpSender.SendOtp(ctx, email.OtpData{
+		Email:    user.Email,
+		FullName: user.FullName,
+		Language: user.Language,
+		Otp:      otp,
+		TTL:      otpTTL,
+	}); err != nil {
+		return err
+	}
+
+	// Kodning o'zi hech qachon logga yozilmaydi.
+	slog.InfoContext(ctx, "otp yuborildi", "email", logging.MaskEmail(user.Email))
+	return nil
+}
+
+func (s *UserService) verifyOtp(ctx context.Context, userEmail, otp string) error {
+	otpKey := cache.OtpByUserEmailKey(userEmail)
+
+	// Avval sanaymiz, keyin tekshiramiz. Teskari bo'lsa, bir vaqtda
+	// yuborilgan yuzta so'rov hammasi "0 ta urinish"ni ko'rib o'tib ketadi.
+	attempts, err := s.cache.Increment(ctx, cache.OtpAttemptsByUserEmailKey(userEmail), otpTTL)
+	if err != nil {
+		return err
+	}
+	if attempts > otpMaxAttempts {
+		_ = s.cache.Delete(ctx, otpKey)
+		return domain.NewError(domain.ErrValidation, "OTP_ATTEMPTS_EXCEEDED")
+	}
+
+	var otpHash string
+	err = s.cache.Get(ctx, otpKey, &otpHash)
+	if errors.Is(err, cache.ErrCacheMiss) {
+		return domain.NewError(domain.ErrValidation, "OTP_INVALID")
+	}
+	if err != nil {
+		return err
+	}
+
+	ok, err := s.passwordHasher.Verify(otp, otpHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.NewError(domain.ErrValidation, "OTP_INVALID")
+	}
+
+	// Kod bir martalik.
+	return s.cache.Delete(ctx, otpKey, cache.OtpAttemptsByUserEmailKey(userEmail))
+
+}
+
+// generateOtp 000000 dan 999999 gacha tasodifiy kod yasaydi.
+// math/rand emas, crypto/rand: natijani oldindan bilib bo'lmaydi.
+func generateOtp() (string, error) {
+	number, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", fmt.Errorf("generate otp: %w", err)
+	}
+	return fmt.Sprintf("%06d", number.Int64()), nil
+}

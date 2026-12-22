@@ -12,7 +12,6 @@ import (
 	"github.com/JavascriptDev347/granthub.git/internal/domain"
 	"github.com/JavascriptDev347/granthub.git/internal/dto/response"
 	"github.com/JavascriptDev347/granthub.git/internal/i18n"
-	"github.com/JavascriptDev347/granthub.git/package/health"
 	"github.com/gofiber/fiber/v3"
 )
 
@@ -31,7 +30,7 @@ func newTestApp(t *testing.T) *fiber.App {
 		t.Fatalf("translator: %v", err)
 	}
 
-	app := New(Dependencies{Health: health.NewHandler(), Translator: translator})
+	app := New(Dependencies{Translator: translator})
 
 	app.Post("/test/validate", func(c fiber.Ctx) error {
 		var request testRequest

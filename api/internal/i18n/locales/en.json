@@ -18,5 +18,13 @@
   "validation.min": "Must be at least {param}",
   "validation.min_length": "Must be at least {param} characters long",
   "validation.oneof": "Allowed values: {param}",
-  "validation.required": "This field is required"
+  "validation.required": "This field is required",
+  "OTP_ATTEMPTS_EXCEEDED": "No attempts left, request a new code",
+  "OTP_INVALID": "The code is wrong or has expired",
+  "USER_ALREADY_ACTIVE": "This account is already verified",
+  "email.otp.expires": "The code is valid for {param} minutes. Do not share it with anyone.",
+  "email.otp.greeting": "Hello, {param}!",
+  "email.otp.ignore": "If you did not sign up, please ignore this email.",
+  "email.otp.subject": "GrantHub: verification code",
+  "email.otp.text": "Your email verification code:"
 }

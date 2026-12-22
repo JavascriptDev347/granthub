@@ -21,6 +21,15 @@ const (
 
 var errInvalidHash = errors.New("hasher: hash formati noto'g'ri")
 
+// Argon2ID service'larga interfeys orqali beriladi.
+type Argon2ID struct{}
+
+func NewArgon2ID() *Argon2ID { return &Argon2ID{} }
+
+func (*Argon2ID) Hash(password string) (string, error) { return Hash(password) }
+
+func (*Argon2ID) Verify(password, encoded string) (bool, error) { return Verify(password, encoded) }
+
 // Hash paroldan bazaga yoziladigan qatorni yasaydi:
 // $argon2id$v=19$m=65536,t=3,p=4$<salt>$<hash>
 //

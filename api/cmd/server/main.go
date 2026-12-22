@@ -9,18 +9,29 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/JavascriptDev347/granthub.git/internal/cache"
 	"github.com/JavascriptDev347/granthub.git/internal/config"
 	"github.com/JavascriptDev347/granthub.git/internal/database"
+	"github.com/JavascriptDev347/granthub.git/internal/email"
 	"github.com/JavascriptDev347/granthub.git/internal/i18n"
+	"github.com/JavascriptDev347/granthub.git/internal/repository/postgres"
 	"github.com/JavascriptDev347/granthub.git/internal/router"
+	"github.com/JavascriptDev347/granthub.git/internal/service"
+	"github.com/JavascriptDev347/granthub.git/package/hasher"
 	"github.com/JavascriptDev347/granthub.git/package/health"
 	"github.com/JavascriptDev347/granthub.git/package/logger"
 	"github.com/gofiber/fiber/v3"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/sync/errgroup"
 )
 
 const shutdownTimeout = 15 * time.Second
 
+// @title        GrantHub API
+// @version      1.0
+// @description  Grantga ariza topshirish va ko'rib chiqish. Xato matnlari tili Accept-Language orqali tanlanadi.
+// @BasePath     /api/v1
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx)
@@ -39,6 +50,7 @@ func run(ctx context.Context) error {
 	}
 
 	logger.Setup(cfg.LogLevel, cfg.Environment)
+
 	translator, err := i18n.NewTranslator()
 	if err != nil {
 		return fmt.Errorf("i18n: %w", err)
@@ -50,14 +62,49 @@ func run(ctx context.Context) error {
 	}
 	defer pool.Close()
 
-	app := router.New(router.Dependencies{
-		Health: health.NewHandler(
-			health.Checker{Name: "postgres", Check: pool.Ping},
-		),
-		Translator: translator,
-	})
+	redisClient, err := cache.NewRedisClient(ctx, cfg.RedisURL)
+	if err != nil {
+		return fmt.Errorf("redis: %w", err)
+	}
+	defer func() { _ = redisClient.Close() }()
+
+	app := wireApplication(cfg, translator, pool, redisClient)
 
 	return serve(ctx, app, cfg.HTTPAddr)
+}
+
+// wireApplication barcha qismlarni bir-biriga ulaydi:
+// repository -> service -> router.
+func wireApplication(
+	cfg *config.Config,
+	translator *i18n.Translator,
+	pool *pgxpool.Pool,
+	redisClient *redis.Client,
+) *fiber.App {
+	userRepository := postgres.NewUserRepository(pool)
+
+	applicationCache := cache.NewRedisCache(redisClient)
+	passwordHasher := hasher.NewArgon2ID()
+	emailSender := email.NewSender(email.Config{
+		Address:  cfg.Email,
+		Password: cfg.EmailPassword,
+		Host:     cfg.SMTPHost,
+		Port:     cfg.SMTPPort,
+	}, translator)
+
+	userService := service.NewUserService(userRepository, applicationCache, passwordHasher, emailSender)
+
+	return router.New(router.Dependencies{
+		HealthCheckers: []health.Checker{
+			{Name: "postgres", Check: pool.Ping},
+			{Name: "redis", Check: func(ctx context.Context) error { return redisClient.Ping(ctx).Err() }},
+		},
+		Translator:  translator,
+		UserService: userService,
+
+		// Production'da API ro'yxati hammaga ochiq turmaydi.
+		SwaggerEnabled: cfg.Environment == "development",
+	})
 }
 
 // serve HTTP serverni yuritadi va ctx bekor bo'lganda toza to'xtatadi.

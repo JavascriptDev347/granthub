@@ -18,5 +18,13 @@
   "validation.min": "Kamida {param} bo'lishi kerak",
   "validation.min_length": "Kamida {param} ta belgi bo'lishi kerak",
   "validation.oneof": "Ruxsat etilgan qiymatlar: {param}",
-  "validation.required": "Majburiy maydon"
+  "validation.required": "Majburiy maydon",
+  "OTP_ATTEMPTS_EXCEEDED": "Urinishlar tugadi, yangi kod so'rang",
+  "OTP_INVALID": "Kod noto'g'ri yoki muddati tugagan",
+  "USER_ALREADY_ACTIVE": "Bu hisob allaqachon tasdiqlangan",
+  "email.otp.expires": "Kod {param} daqiqa amal qiladi. Uni hech kimga bermang.",
+  "email.otp.greeting": "Assalomu alaykum, {param}!",
+  "email.otp.ignore": "Agar siz ro'yxatdan o'tmagan bo'lsangiz, bu xatga e'tibor bermang.",
+  "email.otp.subject": "GrantHub: tasdiqlash kodi",
+  "email.otp.text": "Emailingizni tasdiqlash uchun kod:"
 }

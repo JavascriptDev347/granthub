@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/mail"
 	"net/url"
 	"os"
 	"strings"
@@ -17,6 +18,13 @@ type Config struct {
 	LogLevel    slog.Level
 	HTTPAddr    string
 	DatabaseURL string
+
+	RedisURL string
+
+	Email         string
+	EmailPassword string
+	SMTPHost      string
+	SMTPPort      string
 }
 
 func Load() (*Config, error) {
@@ -26,9 +34,14 @@ func Load() (*Config, error) {
 	}
 
 	cfg := &Config{
-		Environment: getenv("APP_ENV", "development"),
-		HTTPAddr:    getenv("HTTP_ADDR", ":8082"),
-		DatabaseURL: getenv("DATABASE_URL", ""),
+		Environment:   getenv("APP_ENV", "development"),
+		HTTPAddr:      getenv("HTTP_ADDR", ":8082"),
+		DatabaseURL:   getenv("DATABASE_URL", ""),
+		RedisURL:      getenv("REDIS_URL", ""),
+		Email:         getenv("EMAIL", ""),
+		EmailPassword: getenv("EMAIL_PASSWORD", ""),
+		SMTPHost:      getenv("SMTP_HOST", "smtp.gmail.com"),
+		SMTPPort:      getenv("SMTP_PORT", "587"),
 	}
 
 	if err := cfg.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
@@ -54,7 +67,41 @@ func (c *Config) validate() error {
 		errs = append(errs, fmt.Errorf("DATABASE_URL: %w", err))
 	}
 
+	if err := validateURL(c.RedisURL, "redis", "rediss"); err != nil {
+		errs = append(errs, fmt.Errorf("REDIS_URL: %w", err))
+	}
+	if address, err := mail.ParseAddress(c.Email); err != nil || address.Address != c.Email {
+		errs = append(errs, errors.New("EMAIL: to'g'ri email yozing"))
+	}
+	if c.EmailPassword == "" {
+		errs = append(errs, errors.New("EMAIL_PASSWORD: qiymat berilmagan"))
+	}
+
 	return errors.Join(errs...)
+}
+
+func validateURL(raw string, schemes ...string) error {
+	if raw == "" {
+		return errors.New("qiymat berilmagan")
+	}
+
+	// url.Parse xatosi ichida to'liq URL, demak parol ham bo'ladi.
+	// Shuning uchun asl xatoni qaytarmaymiz.
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return errors.New("URL formati noto'g'ri")
+	}
+
+	for _, scheme := range schemes {
+		if parsed.Scheme == scheme {
+			if parsed.Host == "" {
+				return errors.New("host yo'q")
+			}
+			return nil
+		}
+	}
+
+	return fmt.Errorf("%s:// bilan boshlanishi kerak", schemes[0])
 }
 
 func validateDatabaseURL(raw string) error {

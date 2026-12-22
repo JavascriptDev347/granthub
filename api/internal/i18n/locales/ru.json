@@ -18,5 +18,13 @@
   "validation.min": "Должно быть не меньше {param}",
   "validation.min_length": "Не менее {param} симв.",
   "validation.oneof": "Допустимые значения: {param}",
-  "validation.required": "Обязательное поле"
+  "validation.required": "Обязательное поле",
+  "OTP_ATTEMPTS_EXCEEDED": "Попытки закончились, запросите новый код",
+  "OTP_INVALID": "Код неверный или его срок истёк",
+  "USER_ALREADY_ACTIVE": "Этот аккаунт уже подтверждён",
+  "email.otp.expires": "Код действует {param} минут. Никому его не сообщайте.",
+  "email.otp.greeting": "Здравствуйте, {param}!",
+  "email.otp.ignore": "Если вы не регистрировались, не обращайте внимания на это письмо.",
+  "email.otp.subject": "GrantHub: код подтверждения",
+  "email.otp.text": "Код для подтверждения вашего email:"
 }

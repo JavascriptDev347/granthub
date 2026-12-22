@@ -1,18 +1,25 @@
 package router
 
 import (
+	_ "github.com/JavascriptDev347/granthub.git/docs"
 	"github.com/JavascriptDev347/granthub.git/internal/handler"
+	v1 "github.com/JavascriptDev347/granthub.git/internal/handler/api/v1"
 	"github.com/JavascriptDev347/granthub.git/internal/i18n"
 	"github.com/JavascriptDev347/granthub.git/internal/middleware"
+	"github.com/JavascriptDev347/granthub.git/internal/service"
 	"github.com/JavascriptDev347/granthub.git/internal/validation"
 	"github.com/JavascriptDev347/granthub.git/package/health"
+
+	"github.com/gofiber/contrib/v3/swaggo"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/requestid"
 )
 
 type Dependencies struct {
-	Health     *health.Handler
-	Translator *i18n.Translator
+	HealthCheckers []health.Checker
+	Translator     *i18n.Translator
+	UserService    *service.UserService
+	SwaggerEnabled bool
 }
 
 func New(deps Dependencies) *fiber.App {
@@ -27,8 +34,23 @@ func New(deps Dependencies) *fiber.App {
 	app.Use(middleware.LogRequests())
 	app.Use(middleware.DetectLanguage(deps.Translator))
 	app.Use(middleware.Recover())
-	app.Get("/health/live", deps.Health.Live)
-	app.Get("/health/ready", deps.Health.Ready)
+	healthHandler := health.NewHandler(deps.HealthCheckers...)
+	app.Get("/health/live", healthHandler.Live)
+	app.Get("/health/ready", healthHandler.Ready)
+
+	if deps.SwaggerEnabled {
+		app.Get("/swagger/*", swaggo.New(swaggo.Config{Title: "GrantHub API"}))
+	}
+	registerAuthRoutes(app.Group("/api/v1"), deps)
 
 	return app
+}
+
+func registerAuthRoutes(apiV1 fiber.Router, deps Dependencies) {
+	authHandler := v1.NewAuthHandler(deps.UserService)
+	userHandler := v1.NewUserHandler(deps.UserService)
+
+	apiV1.Post("/auth/register", authHandler.Register)
+	apiV1.Post("/auth/activate", userHandler.Activate)
+	apiV1.Post("/auth/resend-otp", userHandler.ResendOtp)
 }

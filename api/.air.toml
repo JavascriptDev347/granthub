@@ -4,7 +4,7 @@ tmp_dir = "tmp"
 [build]
 cmd = "go build -o ./tmp/server.exe ./cmd/server"
 entrypoint = ["./tmp/server.exe"]
-include_ext = ["go"]
+include_ext = ["go", "html", "json"]
 include_file = [".env"]
 exclude_dir = ["tmp", "vendor", "migrations"]
 exclude_regex = ["_test\\.go$"]

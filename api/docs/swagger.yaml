@@ -1,0 +1,270 @@
+basePath: /api/v1
+definitions:
+  domain.UserStatus:
+    enum:
+    - pending
+    - active
+    - disabled
+    type: string
+    x-enum-comments:
+      UserStatusActive: tizimga kira oladi
+      UserStatusDisabled: admin bloklagan
+      UserStatusPending: emailini hali tasdiqlamagan
+    x-enum-descriptions:
+    - emailini hali tasdiqlamagan
+    - tizimga kira oladi
+    - admin bloklagan
+    x-enum-varnames:
+    - UserStatusPending
+    - UserStatusActive
+    - UserStatusDisabled
+  request.ActivateUserRequest:
+    properties:
+      email:
+        example: ali@gmail.com
+        type: string
+      otp:
+        example: "123456"
+        type: string
+    required:
+    - email
+    - otp
+    type: object
+  request.CreateUserRequest:
+    properties:
+      email:
+        example: ali@gmail.com
+        maxLength: 254
+        type: string
+      full_name:
+        example: Ali Valiyev
+        maxLength: 150
+        type: string
+      password:
+        example: parol12345
+        maxLength: 128
+        minLength: 8
+        type: string
+    required:
+    - email
+    - full_name
+    - password
+    type: object
+  request.ResendOtpRequest:
+    properties:
+      email:
+        example: ali@gmail.com
+        type: string
+    required:
+    - email
+    type: object
+  response.Error:
+    properties:
+      code:
+        type: string
+      fields:
+        additionalProperties:
+          type: string
+        type: object
+      message:
+        type: string
+    type: object
+  response.Failure:
+    properties:
+      error:
+        $ref: '#/definitions/response.Error'
+      request_id:
+        type: string
+    type: object
+  response.Meta:
+    properties:
+      page:
+        type: integer
+      page_size:
+        type: integer
+      total:
+        type: integer
+    type: object
+  response.Success:
+    properties:
+      data: {}
+      meta:
+        $ref: '#/definitions/response.Meta'
+    type: object
+  v1.UserResponse:
+    properties:
+      created_at:
+        type: string
+      email:
+        example: ali@gmail.com
+        type: string
+      full_name:
+        example: Ali Valiyev
+        type: string
+      id:
+        format: uuid
+        type: string
+      language:
+        example: uz
+        type: string
+      status:
+        $ref: '#/definitions/domain.UserStatus'
+    type: object
+info:
+  contact: {}
+  description: Grantga ariza topshirish va ko'rib chiqish. Xato matnlari tili Accept-Language
+    orqali tanlanadi.
+  title: GrantHub API
+  version: "1.0"
+paths:
+  /auth/activate:
+    post:
+      consumes:
+      - application/json
+      description: Kod 5 daqiqa yashaydi, 5 ta urinish beriladi.
+      parameters:
+      - default: uz
+        description: Javob tili
+        enum:
+        - uz
+        - en
+        - ru
+        in: header
+        name: Accept-Language
+        type: string
+      - description: Email va kod
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.ActivateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  $ref: '#/definitions/v1.UserResponse'
+              type: object
+        "400":
+          description: JSON buzuq
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "422":
+          description: OTP_INVALID, OTP_ATTEMPTS_EXCEEDED, VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "500":
+          description: INTERNAL_ERROR
+          schema:
+            $ref: '#/definitions/response.Failure'
+      summary: Emailni tasdiqlash
+      tags:
+      - Auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Foydalanuvchi pending holatda yaratiladi, emailiga 6 xonali kod
+        boradi.
+      parameters:
+      - default: uz
+        description: Javob tili
+        enum:
+        - uz
+        - en
+        - ru
+        in: header
+        name: Accept-Language
+        type: string
+      - description: Yangi foydalanuvchi
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.CreateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  $ref: '#/definitions/v1.UserResponse'
+              type: object
+        "400":
+          description: JSON buzuq
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "409":
+          description: EMAIL_TAKEN
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "422":
+          description: VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "500":
+          description: INTERNAL_ERROR
+          schema:
+            $ref: '#/definitions/response.Failure'
+      summary: Ro'yxatdan o'tish
+      tags:
+      - Auth
+  /auth/resend-otp:
+    post:
+      consumes:
+      - application/json
+      description: Eski kod bekor bo'ladi, urinishlar sanog'i noldan boshlanadi.
+      parameters:
+      - default: uz
+        description: Javob tili
+        enum:
+        - uz
+        - en
+        - ru
+        in: header
+        name: Accept-Language
+        type: string
+      - description: Email
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.ResendOtpRequest'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Kod yuborildi
+        "400":
+          description: JSON buzuq
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "409":
+          description: USER_ALREADY_ACTIVE
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "422":
+          description: VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "500":
+          description: INTERNAL_ERROR
+          schema:
+            $ref: '#/definitions/response.Failure'
+      summary: Kodni qayta yuborish
+      tags:
+      - Auth
+swagger: "2.0"
