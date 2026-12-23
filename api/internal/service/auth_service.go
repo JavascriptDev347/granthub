@@ -114,6 +114,18 @@ func (s *AuthService) Refresh(ctx context.Context, rawToken string) (*TokenPair,
 		}
 		return nil, domain.ErrUnauthorized
 	}
+
+	user, err := s.users.FindByID(ctx, stored.UserID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil, domain.ErrUnauthorized
+		}
+		return nil, fmt.Errorf("authService.Refresh find user: %w", err)
+	}
+	if !user.IsActive() {
+		return nil, domain.ErrForbidden
+	}
+
 	if stored.IsExpired() {
 		return nil, domain.ErrUnauthorized
 	}

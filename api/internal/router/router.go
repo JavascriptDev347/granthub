@@ -19,6 +19,7 @@ type Dependencies struct {
 	HealthCheckers []health.Checker
 	Translator     *i18n.Translator
 	UserService    *service.UserService
+	AuthService    *service.AuthService
 	SwaggerEnabled bool
 }
 
@@ -47,10 +48,13 @@ func New(deps Dependencies) *fiber.App {
 }
 
 func registerAuthRoutes(apiV1 fiber.Router, deps Dependencies) {
-	authHandler := v1.NewAuthHandler(deps.UserService)
+	authHandler := v1.NewAuthHandler(deps.UserService, deps.AuthService)
 	userHandler := v1.NewUserHandler(deps.UserService)
 
 	apiV1.Post("/auth/register", authHandler.Register)
 	apiV1.Post("/auth/activate", userHandler.Activate)
 	apiV1.Post("/auth/resend-otp", userHandler.ResendOtp)
+	apiV1.Post("/auth/login", authHandler.Login)
+	apiV1.Post("/auth/refresh", authHandler.Refresh)
+	apiV1.Post("/auth/logout", authHandler.Logout)
 }

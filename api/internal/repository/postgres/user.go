@@ -51,12 +51,14 @@ func (repository *userRepository) Create(ctx context.Context, user *domain.User)
 }
 
 func (repository *userRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.User, error) {
-	const query = `SELECT ` + userColumns + ` FROM shared.users WHERE id = $1 and deleted_at IS NULL`
+	const query =
+		`SELECT ` + userColumns + ` FROM shared.users WHERE id = $1 and deleted_at IS NULL`
 	return repository.findOne(ctx, query, id)
 }
 
 func (repository *userRepository) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
-	const query = `SELECT ` + userColumns + ` FROM shared.users WHERE email = $1 and deleted_at IS NULL`
+	const query =
+		`SELECT ` + userColumns + ` FROM shared.users WHERE email = $1 and deleted_at IS NULL`
 	return repository.findOne(ctx, query, email)
 }
 
@@ -77,8 +79,8 @@ func (repository *userRepository) ActivateUser(ctx context.Context, email string
 	return nil
 }
 
-func (r *userRepository) findOne(ctx context.Context, query string, arg any) (*domain.User, error) {
-	rows, err := r.db.Query(ctx, query, arg)
+func (repository *userRepository) findOne(ctx context.Context, query string, arg any) (*domain.User, error) {
+	rows, err := repository.db.Query(ctx, query, arg)
 	if err != nil {
 		return nil, fmt.Errorf("userRepository.findOne: %w", err)
 	}

@@ -18,6 +18,7 @@ type Config struct {
 	LogLevel    slog.Level
 	HTTPAddr    string
 	DatabaseURL string
+	JWTSecret   string
 
 	RedisURL string
 
@@ -42,6 +43,7 @@ func Load() (*Config, error) {
 		EmailPassword: getenv("EMAIL_PASSWORD", ""),
 		SMTPHost:      getenv("SMTP_HOST", "smtp.gmail.com"),
 		SMTPPort:      getenv("SMTP_PORT", "587"),
+		JWTSecret:     getenv("JWT_SECRET", ""),
 	}
 
 	if err := cfg.LogLevel.UnmarshalText([]byte(getenv("LOG_LEVEL", "info"))); err != nil {
@@ -75,6 +77,10 @@ func (c *Config) validate() error {
 	}
 	if c.EmailPassword == "" {
 		errs = append(errs, errors.New("EMAIL_PASSWORD: qiymat berilmagan"))
+	}
+
+	if len(c.JWTSecret) < 32 {
+		errs = append(errs, errors.New("JWT_SECRET: kamida 32 belgi bo'lishi kerak"))
 	}
 
 	return errors.Join(errs...)

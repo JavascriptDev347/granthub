@@ -88,16 +88,16 @@ func (service *UserService) Register(ctx context.Context, user *domain.User, pas
 }
 
 // ActivateUser kodni tekshiradi va hisobni faollashtiradi.
-func (s *UserService) ActivateUser(ctx context.Context, userEmail, otp string) (*domain.User, error) {
-	if err := s.verifyOtp(ctx, userEmail, otp); err != nil {
+func (service *UserService) ActivateUser(ctx context.Context, userEmail, otp string) (*domain.User, error) {
+	if err := service.verifyOtp(ctx, userEmail, otp); err != nil {
+		return nil, fmt.Errorf("userService.ActivateUser verifyOTP: %w", err)
+	}
+
+	if err := service.userRepository.ActivateUser(ctx, userEmail); err != nil {
 		return nil, fmt.Errorf("userService.ActivateUser: %w", err)
 	}
 
-	if err := s.userRepository.ActivateUser(ctx, userEmail); err != nil {
-		return nil, fmt.Errorf("userService.ActivateUser: %w", err)
-	}
-
-	user, err := s.userRepository.FindByEmail(ctx, userEmail)
+	user, err := service.userRepository.FindByEmail(ctx, userEmail)
 	if err != nil {
 		return nil, fmt.Errorf("userService.ActivateUser: %w", err)
 	}
@@ -106,8 +106,8 @@ func (s *UserService) ActivateUser(ctx context.Context, userEmail, otp string) (
 }
 
 // ResendOtp faqat hali tasdiqlanmagan hisobga yangi kod yuboradi.
-func (s *UserService) ResendOtp(ctx context.Context, userEmail string) error {
-	user, err := s.userRepository.FindByEmail(ctx, userEmail)
+func (service *UserService) ResendOtp(ctx context.Context, userEmail string) error {
+	user, err := service.userRepository.FindByEmail(ctx, userEmail)
 	if err != nil {
 		return fmt.Errorf("userService.ResendOtp: %w", err)
 	}
@@ -115,32 +115,32 @@ func (s *UserService) ResendOtp(ctx context.Context, userEmail string) error {
 		return domain.NewError(domain.ErrConflict, "USER_ALREADY_ACTIVE")
 	}
 
-	if err := s.sendOtpEmail(ctx, user); err != nil {
+	if err := service.sendOtpEmail(ctx, user); err != nil {
 		return fmt.Errorf("userService.ResendOtp: %w", err)
 	}
 	return nil
 }
 
-func (s *UserService) sendOtpEmail(ctx context.Context, user *domain.User) error {
+func (service *UserService) sendOtpEmail(ctx context.Context, user *domain.User) error {
 	otp, err := generateOtp()
 	if err != nil {
 		return err
 	}
 	// Redis'da kodning o'zi emas, hash'i turadi.
-	otpHash, err := s.passwordHasher.Hash(otp)
+	otpHash, err := service.passwordHasher.Hash(otp)
 	if err != nil {
 		return err
 	}
 
 	// Yangi kod eski urinishlar sanog'ini ham tozalaydi.
-	if err := s.cache.Delete(ctx, cache.OtpAttemptsByUserEmailKey(user.Email)); err != nil {
+	if err := service.cache.Delete(ctx, cache.OtpAttemptsByUserEmailKey(user.Email)); err != nil {
 		return err
 	}
-	if err := s.cache.Set(ctx, cache.OtpByUserEmailKey(user.Email), otpHash, otpTTL); err != nil {
+	if err := service.cache.Set(ctx, cache.OtpByUserEmailKey(user.Email), otpHash, otpTTL); err != nil {
 		return err
 	}
 
-	if err := s.otpSender.SendOtp(ctx, email.OtpData{
+	if err := service.otpSender.SendOtp(ctx, email.OtpData{
 		Email:    user.Email,
 		FullName: user.FullName,
 		Language: user.Language,
@@ -155,22 +155,22 @@ func (s *UserService) sendOtpEmail(ctx context.Context, user *domain.User) error
 	return nil
 }
 
-func (s *UserService) verifyOtp(ctx context.Context, userEmail, otp string) error {
+func (service *UserService) verifyOtp(ctx context.Context, userEmail, otp string) error {
 	otpKey := cache.OtpByUserEmailKey(userEmail)
 
 	// Avval sanaymiz, keyin tekshiramiz. Teskari bo'lsa, bir vaqtda
 	// yuborilgan yuzta so'rov hammasi "0 ta urinish"ni ko'rib o'tib ketadi.
-	attempts, err := s.cache.Increment(ctx, cache.OtpAttemptsByUserEmailKey(userEmail), otpTTL)
+	attempts, err := service.cache.Increment(ctx, cache.OtpAttemptsByUserEmailKey(userEmail), otpTTL)
 	if err != nil {
 		return err
 	}
 	if attempts > otpMaxAttempts {
-		_ = s.cache.Delete(ctx, otpKey)
+		_ = service.cache.Delete(ctx, otpKey)
 		return domain.NewError(domain.ErrValidation, "OTP_ATTEMPTS_EXCEEDED")
 	}
 
 	var otpHash string
-	err = s.cache.Get(ctx, otpKey, &otpHash)
+	err = service.cache.Get(ctx, otpKey, &otpHash)
 	if errors.Is(err, cache.ErrCacheMiss) {
 		return domain.NewError(domain.ErrValidation, "OTP_INVALID")
 	}
@@ -178,7 +178,7 @@ func (s *UserService) verifyOtp(ctx context.Context, userEmail, otp string) erro
 		return err
 	}
 
-	ok, err := s.passwordHasher.Verify(otp, otpHash)
+	ok, err := service.passwordHasher.Verify(otp, otpHash)
 	if err != nil {
 		return err
 	}
@@ -187,7 +187,7 @@ func (s *UserService) verifyOtp(ctx context.Context, userEmail, otp string) erro
 	}
 
 	// Kod bir martalik.
-	return s.cache.Delete(ctx, otpKey, cache.OtpAttemptsByUserEmailKey(userEmail))
+	return service.cache.Delete(ctx, otpKey, cache.OtpAttemptsByUserEmailKey(userEmail))
 
 }
 

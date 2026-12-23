@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// UserResponse'da password_hash yo'q: domain.User'ni to'g'ridan-to'g'ri
+// UserResponse UserResponse'da password_hash yo'q: domain.User'ni to'g'ridan-to'g'ri
 // JSON qilib yubormaymiz.
 type UserResponse struct {
 	ID        uuid.UUID         `json:"id" swaggertype:"string" format:"uuid"`

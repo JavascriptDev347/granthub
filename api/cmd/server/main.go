@@ -68,7 +68,10 @@ func run(ctx context.Context) error {
 	}
 	defer func() { _ = redisClient.Close() }()
 
-	app := wireApplication(cfg, translator, pool, redisClient)
+	app, errorWireApp := wireApplication(cfg, translator, pool, redisClient)
+	if errorWireApp != nil {
+		return fmt.Errorf("wireApplication: %w", errorWireApp)
+	}
 
 	return serve(ctx, app, cfg.HTTPAddr)
 }
@@ -80,8 +83,9 @@ func wireApplication(
 	translator *i18n.Translator,
 	pool *pgxpool.Pool,
 	redisClient *redis.Client,
-) *fiber.App {
+) (*fiber.App, error) {
 	userRepository := postgres.NewUserRepository(pool)
+	refreshTokenRepository := postgres.NewRefreshTokenRepository(pool)
 
 	applicationCache := cache.NewRedisCache(redisClient)
 	passwordHasher := hasher.NewArgon2ID()
@@ -93,6 +97,17 @@ func wireApplication(
 	}, translator)
 
 	userService := service.NewUserService(userRepository, applicationCache, passwordHasher, emailSender)
+	authService, err := service.NewAuthService(
+		userRepository,
+		refreshTokenRepository,
+		passwordHasher,
+		cfg.JWTSecret,
+		15*time.Minute,
+		7*24*time.Hour,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("auth service: %w", err)
+	}
 
 	return router.New(router.Dependencies{
 		HealthCheckers: []health.Checker{
@@ -101,10 +116,11 @@ func wireApplication(
 		},
 		Translator:  translator,
 		UserService: userService,
+		AuthService: authService,
 
 		// Production'da API ro'yxati hammaga ochiq turmaydi.
 		SwaggerEnabled: cfg.Environment == "development",
-	})
+	}), nil
 }
 
 // serve HTTP serverni yuritadi va ctx bekor bo'lganda toza to'xtatadi.
