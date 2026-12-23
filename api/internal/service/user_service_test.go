@@ -184,3 +184,12 @@ func TestOtpAttemptsAreLimited(t *testing.T) {
 
 	wantCode(t, service.ResendOtp(ctx, "ali@mail.uz"), "USER_ALREADY_ACTIVE")
 }
+
+func (f fakeUsers) Update(_ context.Context, user *domain.User) error {
+	f[user.Email] = user
+	return nil
+}
+
+func (f fakeUsers) List(context.Context, int, int, string) ([]domain.User, int64, error) {
+	return nil, 0, nil
+}

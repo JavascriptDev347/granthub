@@ -90,7 +90,8 @@ func wireApplication(
 ) (*fiber.App, error) {
 	userRepository := postgres.NewUserRepository(pool)
 	refreshTokenRepository := postgres.NewRefreshTokenRepository(pool)
-
+	roleRepository := postgres.NewRoleRepository(pool)
+	permissionRepository := postgres.NewPermissionRepository(pool)
 	applicationCache := cache.NewRedisCache(redisClient)
 	passwordHasher := hasher.NewArgon2ID()
 	emailSender := email.NewSender(email.Config{
@@ -100,11 +101,13 @@ func wireApplication(
 		Port:     cfg.SMTPPort,
 	}, translator)
 
-	userService := service.NewUserService(userRepository, applicationCache, passwordHasher, emailSender)
+	userService := service.NewUserService(userRepository, roleRepository, refreshTokenRepository, applicationCache, passwordHasher, emailSender)
+	authorizationService := service.NewAuthorizationService(permissionRepository)
 	authService, err := service.NewAuthService(
 		userRepository,
 		refreshTokenRepository,
 		passwordHasher,
+		roleRepository,
 		cfg.JWTSecret,
 		15*time.Minute,
 		7*24*time.Hour,
@@ -118,10 +121,10 @@ func wireApplication(
 			{Name: "postgres", Check: pool.Ping},
 			{Name: "redis", Check: func(ctx context.Context) error { return redisClient.Ping(ctx).Err() }},
 		},
-		Translator:  translator,
-		UserService: userService,
-		AuthService: authService,
-
+		Translator:           translator,
+		UserService:          userService,
+		AuthService:          authService,
+		AuthorizationService: authorizationService,
 		// Production'da API ro'yxati hammaga ochiq turmaydi.
 		SwaggerEnabled: cfg.Environment == "development",
 	}), nil

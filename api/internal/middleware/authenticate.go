@@ -22,6 +22,7 @@ func NewAuthenticate(authService *service.AuthService) fiber.Handler {
 		}
 
 		c.Locals("user_id", claims.UserID)
+		c.Locals("role_name", claims.RoleName)
 		return c.Next()
 
 	}

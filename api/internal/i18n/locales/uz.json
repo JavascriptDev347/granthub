@@ -26,5 +26,9 @@
   "email.otp.greeting": "Assalomu alaykum, {param}!",
   "email.otp.ignore": "Agar siz ro'yxatdan o'tmagan bo'lsangiz, bu xatga e'tibor bermang.",
   "email.otp.subject": "GrantHub: tasdiqlash kodi",
-  "email.otp.text": "Emailingizni tasdiqlash uchun kod:"
+  "email.otp.text": "Emailingizni tasdiqlash uchun kod:",
+  "USER_NOT_FOUND": "Foydalanuvchi topilmadi",
+  "EMAIL_TAKEN": "Bu email band",
+  "ROLE_NOT_FOUND": "Bunday rol yo'q",
+  "ROLE_BOARD_ONLY": "Rais va komissiya a'zosi faqat komissiya tarkibi orqali tayinlanadi"
 }

@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="SqlDialectMappings">
+    <file url="file://$PROJECT_DIR$/api/internal/repository/postgres/permission.go" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/api/internal/repository/postgres/role.go" dialect="PostgreSQL" />
     <file url="file://$PROJECT_DIR$/api/internal/repository/postgres/user.go" dialect="GenericSQL" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000004_create_rbac_tables.down.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000004_create_rbac_tables.up.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000005_seed_rbac_data.down.sql" dialect="PostgreSQL" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000005_seed_rbac_data.up.sql" dialect="PostgreSQL" />
   </component>
 </project>

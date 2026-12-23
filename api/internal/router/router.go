@@ -16,11 +16,12 @@ import (
 )
 
 type Dependencies struct {
-	HealthCheckers []health.Checker
-	Translator     *i18n.Translator
-	UserService    *service.UserService
-	AuthService    *service.AuthService
-	SwaggerEnabled bool
+	HealthCheckers       []health.Checker
+	Translator           *i18n.Translator
+	UserService          *service.UserService
+	AuthService          *service.AuthService
+	AuthorizationService *service.AuthorizationService
+	SwaggerEnabled       bool
 }
 
 func New(deps Dependencies) *fiber.App {
@@ -42,7 +43,9 @@ func New(deps Dependencies) *fiber.App {
 	if deps.SwaggerEnabled {
 		app.Get("/swagger/*", swaggo.New(swaggo.Config{Title: "GrantHub API"}))
 	}
-	registerAuthRoutes(app.Group("/api/v1"), deps)
+	apiV1 := app.Group("/api/v1")
+	registerAuthRoutes(apiV1, deps)
+	registerUserRoutes(apiV1, deps)
 
 	return app
 }
@@ -62,4 +65,17 @@ func registerAuthRoutes(apiV1 fiber.Router, deps Dependencies) {
 	authenticate := middleware.NewAuthenticate(deps.AuthService)
 	apiV1.Get("/auth/me", authenticate, userHandler.Me)
 	apiV1.Put("/update/me", authenticate, userHandler.Update)
+}
+
+func registerUserRoutes(apiV1 fiber.Router, deps Dependencies) {
+	userHandler := v1.NewUserHandler(deps.UserService)
+
+	authenticate := middleware.NewAuthenticate(deps.AuthService)
+	usersManage := middleware.RequirePermission(deps.AuthorizationService, "users", "manage")
+
+	apiV1.Get("/users", authenticate, usersManage, userHandler.List)
+	apiV1.Get("/users/:id", authenticate, usersManage, userHandler.FindByID)
+	apiV1.Get("/users/:id/roles", authenticate, usersManage, userHandler.ListRoles)
+	apiV1.Post("/users/:id/roles", authenticate, usersManage, userHandler.AddRole)
+	apiV1.Delete("/users/:id/roles/:role_name", authenticate, usersManage, userHandler.RemoveRole)
 }

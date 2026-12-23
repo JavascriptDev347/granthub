@@ -34,23 +34,29 @@ type OtpSender interface {
 }
 
 type UserService struct {
-	userRepository repository.UserRepository
-	cache          cache.Cache
-	passwordHasher PasswordHasher
-	otpSender      OtpSender
+	userRepository         repository.UserRepository
+	roleRepository         repository.RoleRepository
+	refreshTokenRepository repository.RefreshTokenRepository
+	cache                  cache.Cache
+	passwordHasher         PasswordHasher
+	otpSender              OtpSender
 }
 
 func NewUserService(
 	userRepository repository.UserRepository,
+	roleRepository repository.RoleRepository,
+	refreshTokenRepository repository.RefreshTokenRepository,
 	cache cache.Cache,
 	passwordHasher PasswordHasher,
 	otpSender OtpSender,
 ) *UserService {
 	return &UserService{
-		userRepository: userRepository,
-		cache:          cache,
-		passwordHasher: passwordHasher,
-		otpSender:      otpSender,
+		userRepository:         userRepository,
+		roleRepository:         roleRepository,
+		refreshTokenRepository: refreshTokenRepository,
+		cache:                  cache,
+		passwordHasher:         passwordHasher,
+		otpSender:              otpSender,
 	}
 }
 
@@ -214,6 +220,71 @@ func (service *UserService) Update(ctx context.Context, user *domain.User) error
 		return fmt.Errorf("userService.Update: %w", err)
 	}
 	return nil
+}
+
+// List foydalanuvchilarning bitta sahifasini va umumiy sonini qaytaradi.
+func (service *UserService) List(ctx context.Context, page, pageSize int, search string) ([]domain.User, int64, error) {
+	users, total, err := service.userRepository.List(ctx, page, pageSize, search)
+	if err != nil {
+		return nil, 0, fmt.Errorf("userService.List: %w", err)
+	}
+	return users, total, nil
+}
+
+// ListRoles foydalanuvchining rollarini qaytaradi.
+func (service *UserService) ListRoles(ctx context.Context, userID uuid.UUID) ([]domain.Role, error) {
+	if _, err := service.userRepository.FindByID(ctx, userID); err != nil {
+		return nil, fmt.Errorf("userService.ListRoles find user: %w", err)
+	}
+
+	roles, err := service.roleRepository.FindByUserID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("userService.ListRoles: %w", err)
+	}
+	return roles, nil
+}
+
+// AddRole foydalanuvchiga rol beradi. Rol bor bo'lsa, hech narsa o'zgarmaydi.
+func (service *UserService) AddRole(ctx context.Context, userID uuid.UUID, roleName string) error {
+	if isBoardRole(roleName) {
+		return domain.NewError(domain.ErrValidation, "ROLE_BOARD_ONLY")
+	}
+
+	if _, err := service.userRepository.FindByID(ctx, userID); err != nil {
+		return fmt.Errorf("userService.AddRole find user: %w", err)
+	}
+	if _, err := service.roleRepository.FindByName(ctx, roleName); err != nil {
+		return fmt.Errorf("userService.AddRole find role: %w", err)
+	}
+
+	if err := service.roleRepository.AssignToUser(ctx, userID, roleName); err != nil {
+		return fmt.Errorf("userService.AddRole: %w", err)
+	}
+	return nil
+}
+
+// RemoveRole rolni olib tashlaydi va barcha sessiyalarni yopadi.
+func (service *UserService) RemoveRole(ctx context.Context, userID uuid.UUID, roleName string) error {
+	if isBoardRole(roleName) {
+		return domain.NewError(domain.ErrValidation, "ROLE_BOARD_ONLY")
+	}
+
+	if _, err := service.userRepository.FindByID(ctx, userID); err != nil {
+		return fmt.Errorf("userService.RemoveRole find user: %w", err)
+	}
+
+	if err := service.roleRepository.RemoveFromUser(ctx, userID, roleName); err != nil {
+		return fmt.Errorf("userService.RemoveRole: %w", err)
+	}
+	if err := service.refreshTokenRepository.RevokeAllByUserID(ctx, userID); err != nil {
+		return fmt.Errorf("userService.RemoveRole revoke: %w", err)
+	}
+	return nil
+}
+
+// isBoardRole rais va a'zo faqat komissiya endpointi orqali tayinlanadi.
+func isBoardRole(roleName string) bool {
+	return roleName == domain.RoleChairman || roleName == domain.RoleCommission
 }
 
 // generateOtp 000000 dan 999999 gacha tasodifiy kod yasaydi.

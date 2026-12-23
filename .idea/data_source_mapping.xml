@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourcePerFileMappings">
+    <file url="file://$PROJECT_DIR$/api/internal/repository/postgres/role.go" value="9fbad319-288a-4dfd-b70d-b7a5f5c29f7f" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000004_create_rbac_tables.down.sql" value="9fbad319-288a-4dfd-b70d-b7a5f5c29f7f" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000004_create_rbac_tables.up.sql" value="9fbad319-288a-4dfd-b70d-b7a5f5c29f7f" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000005_seed_rbac_data.down.sql" value="9fbad319-288a-4dfd-b70d-b7a5f5c29f7f" />
+    <file url="file://$PROJECT_DIR$/api/migrations/000005_seed_rbac_data.up.sql" value="9fbad319-288a-4dfd-b70d-b7a5f5c29f7f" />
+  </component>
+</project>

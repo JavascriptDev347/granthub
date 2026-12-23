@@ -30,6 +30,15 @@ definitions:
     - email
     - otp
     type: object
+  request.AssignRoleRequest:
+    properties:
+      role_name:
+        example: admin
+        maxLength: 50
+        type: string
+    required:
+    - role_name
+    type: object
   request.CreateUserRequest:
     properties:
       email:
@@ -130,6 +139,19 @@ definitions:
       data: {}
       meta:
         $ref: '#/definitions/response.Meta'
+    type: object
+  v1.RoleResponse:
+    properties:
+      id:
+        example: 4
+        type: integer
+      name:
+        example: admin
+        type: string
+      title:
+        additionalProperties:
+          type: string
+        type: object
     type: object
   v1.TokenPairResponse:
     properties:
@@ -560,6 +582,266 @@ paths:
       summary: Profilni yangilash
       tags:
       - Auth
+  /users:
+    get:
+      description: 'Ruxsat: users.manage'
+      parameters:
+      - default: uz
+        description: Javob tili
+        enum:
+        - uz
+        - en
+        - ru
+        in: header
+        name: Accept-Language
+        type: string
+      - default: 1
+        description: Sahifa
+        in: query
+        name: page
+        type: integer
+      - default: 20
+        description: Sahifadagi soni
+        in: query
+        name: page_size
+        type: integer
+      - description: Ism yoki email
+        in: query
+        name: search
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/v1.UserResponse'
+                  type: array
+              type: object
+        "401":
+          description: UNAUTHORIZED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "403":
+          description: FORBIDDEN
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "422":
+          description: VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "500":
+          description: INTERNAL_ERROR
+          schema:
+            $ref: '#/definitions/response.Failure'
+      security:
+      - BearerAuth: []
+      summary: Foydalanuvchilar ro'yxati
+      tags:
+      - Users
+  /users/{id}:
+    get:
+      description: 'Ruxsat: users.manage'
+      parameters:
+      - default: uz
+        description: Javob tili
+        enum:
+        - uz
+        - en
+        - ru
+        in: header
+        name: Accept-Language
+        type: string
+      - description: Foydalanuvchi ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  $ref: '#/definitions/v1.UserResponse'
+              type: object
+        "400":
+          description: ID noto'g'ri
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "401":
+          description: UNAUTHORIZED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "403":
+          description: FORBIDDEN
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "500":
+          description: INTERNAL_ERROR
+          schema:
+            $ref: '#/definitions/response.Failure'
+      security:
+      - BearerAuth: []
+      summary: Foydalanuvchini ko'rish
+      tags:
+      - Users
+  /users/{id}/roles:
+    get:
+      description: 'Ruxsat: users.manage'
+      parameters:
+      - description: Foydalanuvchi ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/v1.RoleResponse'
+                  type: array
+              type: object
+        "400":
+          description: ID noto'g'ri
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "401":
+          description: UNAUTHORIZED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "403":
+          description: FORBIDDEN
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Failure'
+      security:
+      - BearerAuth: []
+      summary: Foydalanuvchi rollari
+      tags:
+      - Users
+    post:
+      consumes:
+      - application/json
+      description: 'Ruxsat: users.manage. chairman va commission bu yerdan berilmaydi.'
+      parameters:
+      - description: Foydalanuvchi ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Rol
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.AssignRoleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/v1.RoleResponse'
+                  type: array
+              type: object
+        "400":
+          description: ID noto'g'ri yoki JSON buzuq
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "401":
+          description: UNAUTHORIZED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "403":
+          description: FORBIDDEN
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "404":
+          description: USER_NOT_FOUND, ROLE_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "422":
+          description: VALIDATION_FAILED, ROLE_BOARD_ONLY
+          schema:
+            $ref: '#/definitions/response.Failure'
+      security:
+      - BearerAuth: []
+      summary: Rol berish
+      tags:
+      - Users
+  /users/{id}/roles/{role_name}:
+    delete:
+      description: 'Ruxsat: users.manage. Foydalanuvchining barcha sessiyalari yopiladi.'
+      parameters:
+      - description: Foydalanuvchi ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Rol nomi
+        in: path
+        name: role_name
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: Rol olib tashlandi
+        "400":
+          description: ID noto'g'ri
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "401":
+          description: UNAUTHORIZED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "403":
+          description: FORBIDDEN
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "422":
+          description: ROLE_BOARD_ONLY
+          schema:
+            $ref: '#/definitions/response.Failure'
+      security:
+      - BearerAuth: []
+      summary: Rolni olib tashlash
+      tags:
+      - Users
 securityDefinitions:
   BearerAuth:
     description: 'Qiymat: Bearer <access_token>'

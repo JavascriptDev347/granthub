@@ -18,8 +18,17 @@ import (
 
 const refreshTokenRawBytes = 32
 
+// rolePriority tartibi muhim: kuchliroq rol oldinda turadi.
+var rolePriority = []string{
+	domain.RoleAdmin,
+	domain.RoleChairman,
+	domain.RoleCommission,
+	domain.RoleApplicant,
+}
+
 type AccessTokenClaims struct {
-	UserID uuid.UUID `json:"user_id"`
+	UserID   uuid.UUID `json:"user_id"`
+	RoleName string    `json:"role_name"`
 	jwt.RegisteredClaims
 }
 
@@ -31,6 +40,7 @@ type TokenPair struct {
 
 type AuthService struct {
 	users                repository.UserRepository
+	roles                repository.RoleRepository
 	refreshTokens        repository.RefreshTokenRepository
 	hasher               PasswordHasher
 	jwtSecret            []byte
@@ -43,6 +53,7 @@ func NewAuthService(
 	users repository.UserRepository,
 	refreshTokens repository.RefreshTokenRepository,
 	hasher PasswordHasher,
+	roles repository.RoleRepository,
 	jwtSecret string,
 	accessTokenDuration time.Duration,
 	refreshTokenDuration time.Duration,
@@ -55,6 +66,7 @@ func NewAuthService(
 		users:                users,
 		refreshTokens:        refreshTokens,
 		hasher:               hasher,
+		roles:                roles,
 		jwtSecret:            []byte(jwtSecret),
 		accessTokenDuration:  accessTokenDuration,
 		refreshTokenDuration: refreshTokenDuration,
@@ -89,7 +101,12 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (*Token
 		return nil, domain.ErrForbidden
 	}
 
-	return s.IssueTokenPair(ctx, user.ID)
+	roleName, err := s.resolveRole(ctx, user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("authService.Login: %w", err)
+	}
+
+	return s.IssueTokenPair(ctx, user.ID, roleName)
 }
 
 func (s *AuthService) Refresh(ctx context.Context, rawToken string) (*TokenPair, error) {
@@ -130,6 +147,12 @@ func (s *AuthService) Refresh(ctx context.Context, rawToken string) (*TokenPair,
 		return nil, domain.ErrUnauthorized
 	}
 
+	// Rol bazadan qayta o'qiladi: admin uni o'zgartirgan bo'lishi mumkin.
+	roleName, err := s.resolveRole(ctx, stored.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("authService.Refresh: %w", err)
+	}
+
 	revoked, err := s.refreshTokens.RevokeByTokenHash(ctx, tokenHash)
 	if err != nil {
 		return nil, fmt.Errorf("authService.Refresh revoke: %w", err)
@@ -139,7 +162,7 @@ func (s *AuthService) Refresh(ctx context.Context, rawToken string) (*TokenPair,
 		return nil, domain.ErrUnauthorized
 	}
 
-	return s.IssueTokenPair(ctx, stored.UserID)
+	return s.IssueTokenPair(ctx, stored.UserID, roleName)
 }
 
 func (s *AuthService) Logout(ctx context.Context, rawToken string) error {
@@ -175,10 +198,10 @@ func (s *AuthService) ValidateAccessToken(tokenString string) (*AccessTokenClaim
 	return claims, nil
 }
 
-func (s *AuthService) IssueTokenPair(ctx context.Context, userID uuid.UUID) (*TokenPair, error) {
+func (s *AuthService) IssueTokenPair(ctx context.Context, userID uuid.UUID, roleName string) (*TokenPair, error) {
 	now := time.Now().UTC()
 
-	accessToken, expiresAt, err := s.issueAccessToken(userID, now)
+	accessToken, expiresAt, err := s.issueAccessToken(userID, roleName, now)
 	if err != nil {
 		return nil, err
 	}
@@ -209,10 +232,11 @@ func (s *AuthService) IssueTokenPair(ctx context.Context, userID uuid.UUID) (*To
 	}, nil
 }
 
-func (s *AuthService) issueAccessToken(userID uuid.UUID, now time.Time) (string, time.Time, error) {
+func (s *AuthService) issueAccessToken(userID uuid.UUID, roleName string, now time.Time) (string, time.Time, error) {
 	expiresAt := now.Add(s.accessTokenDuration)
 	claims := AccessTokenClaims{
-		UserID: userID,
+		UserID:   userID,
+		RoleName: roleName,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID.String(),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -237,4 +261,23 @@ func generateSecureToken() (string, error) {
 func hashToken(raw string) string {
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
+}
+
+// resolveRole tokenga yoziladigan rolni tanlaydi. Foydalanuvchida bir
+// nechta rol bo'lsa, rolePriority ro'yxatida oldin turgani olinadi.
+func (s *AuthService) resolveRole(ctx context.Context, userID uuid.UUID) (string, error) {
+	roles, err := s.roles.FindByUserID(ctx, userID)
+	if err != nil {
+		return "", fmt.Errorf("resolveRole: %w", err)
+	}
+
+	for _, name := range rolePriority {
+		for _, role := range roles {
+			if role.Name == name {
+				return role.Name, nil
+			}
+		}
+	}
+
+	return "", domain.ErrForbidden
 }

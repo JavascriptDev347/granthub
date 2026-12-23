@@ -13,4 +13,5 @@ type UserRepository interface {
 	FindByID(ctx context.Context, id uuid.UUID) (*domain.User, error)
 	FindByEmail(ctx context.Context, email string) (*domain.User, error)
 	ActivateUser(ctx context.Context, email string) error
+	List(ctx context.Context, page, pageSize int, search string) ([]domain.User, int64, error)
 }

@@ -18,6 +18,14 @@ type UserResponse struct {
 	CreatedAt time.Time         `json:"created_at"`
 }
 
+func NewUserListResponse(users []domain.User) []UserResponse {
+	items := make([]UserResponse, 0, len(users))
+	for i := range users {
+		items = append(items, NewUserResponse(&users[i]))
+	}
+	return items
+}
+
 func NewUserResponse(user *domain.User) UserResponse {
 	return UserResponse{
 		ID:        user.ID,

@@ -17,3 +17,14 @@ func bindBody(c fiber.Ctx, request normalizer) error {
 
 	return c.App().Config().StructValidator.Validate(request)
 }
+
+// bindQuery URL'dagi ?page=2&page_size=20 kabi qiymatlarni o'qiydi.
+func bindQuery(c fiber.Ctx, request normalizer) error {
+	if err := c.Bind().SkipValidation(true).Query(request); err != nil {
+		return err
+	}
+
+	request.Normalize()
+
+	return c.App().Config().StructValidator.Validate(request)
+}

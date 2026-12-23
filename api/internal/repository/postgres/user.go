@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/JavascriptDev347/granthub.git/internal/domain"
 	"github.com/JavascriptDev347/granthub.git/internal/repository"
@@ -19,12 +20,48 @@ const (
 	usersEmailUnique = "users_email_key"
 )
 
+// likeEscaper qidiruv matnidagi % va _ ni oddiy belgiga aylantiradi.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
 type userRepository struct {
 	db DBExecutor
 }
 
 func NewUserRepository(db DBExecutor) repository.UserRepository {
 	return &userRepository{db: db}
+}
+
+func (repository *userRepository) List(ctx context.Context, page, pageSize int, search string) ([]domain.User, int64, error) {
+	const filter = `
+			FROM shared.users
+			WHERE deleted_at IS NULL
+			  AND ($1::text IS NULL OR full_name ILIKE $1 OR email ILIKE $1)`
+	const listQuery = `SELECT ` + userColumns + filter + `
+			ORDER BY created_at DESC, id DESC
+			LIMIT $2 OFFSET $3`
+	const countQuery = `SELECT count(*)` + filter
+
+	// nil bo'lsa SQL'da NULL bo'ladi va filtr o'chadi.
+	var pattern *string
+	if search != "" {
+		value := "%" + likeEscaper.Replace(search) + "%"
+		pattern = &value
+	}
+
+	rows, err := repository.db.Query(ctx, listQuery, pattern, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return nil, 0, fmt.Errorf("userRepository.List query: %w", err)
+	}
+	users, err := pgx.CollectRows(rows, pgx.RowToStructByName[domain.User])
+	if err != nil {
+		return nil, 0, fmt.Errorf("userRepository.List: %w", err)
+	}
+
+	var total int64
+	if err := repository.db.QueryRow(ctx, countQuery, pattern).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("userRepository.List count: %w", err)
+	}
+	return users, total, nil
 }
 
 func (repository *userRepository) Create(ctx context.Context, user *domain.User) error {

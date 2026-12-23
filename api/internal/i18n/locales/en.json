@@ -26,5 +26,9 @@
   "email.otp.greeting": "Hello, {param}!",
   "email.otp.ignore": "If you did not sign up, please ignore this email.",
   "email.otp.subject": "GrantHub: verification code",
-  "email.otp.text": "Your email verification code:"
+  "email.otp.text": "Your email verification code:",
+  "USER_NOT_FOUND": "User not found",
+  "EMAIL_TAKEN": "This email is already taken",
+  "ROLE_NOT_FOUND": "Role not found",
+  "ROLE_BOARD_ONLY": "Chairman and commission members can only be assigned through the board"
 }
