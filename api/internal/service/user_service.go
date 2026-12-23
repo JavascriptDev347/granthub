@@ -14,6 +14,7 @@ import (
 	"github.com/JavascriptDev347/granthub.git/internal/email"
 	"github.com/JavascriptDev347/granthub.git/internal/logging"
 	"github.com/JavascriptDev347/granthub.git/internal/repository"
+	"github.com/google/uuid"
 )
 
 const (
@@ -51,6 +52,19 @@ func NewUserService(
 		passwordHasher: passwordHasher,
 		otpSender:      otpSender,
 	}
+}
+
+// FindByID foydalanuvchini ID bo'yicha topadi.
+func (service *UserService) FindByID(ctx context.Context, id uuid.UUID) (*domain.User, error) {
+	if id == uuid.Nil {
+		return nil, domain.ErrValidation
+	}
+
+	user, err := service.userRepository.FindByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("userService.FindByID: %w", err)
+	}
+	return user, nil
 }
 
 // Register avval xatni yuboradi, keyin foydalanuvchini saqlaydi.
@@ -189,6 +203,17 @@ func (service *UserService) verifyOtp(ctx context.Context, userEmail, otp string
 	// Kod bir martalik.
 	return service.cache.Delete(ctx, otpKey, cache.OtpAttemptsByUserEmailKey(userEmail))
 
+}
+
+func (service *UserService) Update(ctx context.Context, user *domain.User) error {
+	if _, err := service.userRepository.FindByID(ctx, user.ID); err != nil {
+		return fmt.Errorf("userService.Update find by id: %w", err)
+	}
+
+	if err := service.userRepository.Update(ctx, user); err != nil {
+		return fmt.Errorf("userService.Update: %w", err)
+	}
+	return nil
 }
 
 // generateOtp 000000 dan 999999 gacha tasodifiy kod yasaydi.

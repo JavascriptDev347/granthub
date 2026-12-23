@@ -153,6 +153,28 @@ func (s *AuthService) Logout(ctx context.Context, rawToken string) error {
 	return nil
 }
 
+func (s *AuthService) ValidateAccessToken(tokenString string) (*AccessTokenClaims, error) {
+	// tokenni ochadi va imzo vamuddatini o'zi tekshiradi
+
+	parsedToken, errorParseToken := jwt.ParseWithClaims(tokenString, &AccessTokenClaims{}, func(token *jwt.Token) (interface{}, error) {
+		if _, isHMAC := token.Method.(*jwt.SigningMethodHMAC); !isHMAC {
+			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
+		}
+		return s.jwtSecret, nil
+	})
+
+	if errorParseToken != nil {
+		return nil, fmt.Errorf("authService.ValidateAccessToken: %w", errorParseToken)
+	}
+
+	claims, ok := parsedToken.Claims.(*AccessTokenClaims)
+	if !ok || !parsedToken.Valid {
+		return nil, errors.New("authService.ValidateAccessToken: invalid token claims")
+	}
+
+	return claims, nil
+}
+
 func (s *AuthService) IssueTokenPair(ctx context.Context, userID uuid.UUID) (*TokenPair, error) {
 	now := time.Now().UTC()
 

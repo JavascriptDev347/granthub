@@ -50,15 +50,28 @@ func (repository *userRepository) Create(ctx context.Context, user *domain.User)
 	return nil
 }
 
+func (repository *userRepository) Update(ctx context.Context, user *domain.User) error {
+	const query = `UPDATE shared.users SET full_name=$2, language =$3, updated_at=now() 
+	WHERE id = $1 and deleted_at IS NULL`
+
+	tag, err := repository.db.Exec(ctx, query, user.ID, user.FullName, user.Language)
+	if err != nil {
+		return fmt.Errorf("userRepository.Update: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.NewError(domain.ErrNotFound, "USER_NOT_FOUND")
+	}
+
+	return nil
+}
+
 func (repository *userRepository) FindByID(ctx context.Context, id uuid.UUID) (*domain.User, error) {
-	const query =
-		`SELECT ` + userColumns + ` FROM shared.users WHERE id = $1 and deleted_at IS NULL`
+	const query = `SELECT ` + userColumns + ` FROM shared.users WHERE id = $1 and deleted_at IS NULL`
 	return repository.findOne(ctx, query, id)
 }
 
 func (repository *userRepository) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
-	const query =
-		`SELECT ` + userColumns + ` FROM shared.users WHERE email = $1 and deleted_at IS NULL`
+	const query = `SELECT ` + userColumns + ` FROM shared.users WHERE email = $1 and deleted_at IS NULL`
 	return repository.findOne(ctx, query, email)
 }
 

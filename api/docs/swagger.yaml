@@ -81,6 +81,23 @@ definitions:
     required:
     - email
     type: object
+  request.UpdateUserRequest:
+    properties:
+      full_name:
+        example: Ali Valiyev
+        maxLength: 150
+        type: string
+      language:
+        enum:
+        - uz
+        - en
+        - ru
+        example: uz
+        type: string
+    required:
+    - full_name
+    - language
+    type: object
   response.Error:
     properties:
       code:
@@ -286,6 +303,47 @@ paths:
       summary: Tizimdan chiqish
       tags:
       - Auth
+  /auth/me:
+    get:
+      parameters:
+      - default: uz
+        description: Javob tili
+        enum:
+        - uz
+        - en
+        - ru
+        in: header
+        name: Accept-Language
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  $ref: '#/definitions/v1.UserResponse'
+              type: object
+        "401":
+          description: UNAUTHORIZED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "500":
+          description: INTERNAL_ERROR
+          schema:
+            $ref: '#/definitions/response.Failure'
+      security:
+      - BearerAuth: []
+      summary: Mening profilim
+      tags:
+      - Auth
   /auth/refresh:
     post:
       consumes:
@@ -445,4 +503,67 @@ paths:
       summary: Kodni qayta yuborish
       tags:
       - Auth
+  /update/me:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - default: uz
+        description: Javob tili
+        enum:
+        - uz
+        - en
+        - ru
+        in: header
+        name: Accept-Language
+        type: string
+      - description: Yangi ma'lumot
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/request.UpdateUserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Success'
+            - properties:
+                data:
+                  $ref: '#/definitions/v1.UserResponse'
+              type: object
+        "400":
+          description: JSON buzuq
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "401":
+          description: UNAUTHORIZED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "404":
+          description: USER_NOT_FOUND
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "422":
+          description: VALIDATION_FAILED
+          schema:
+            $ref: '#/definitions/response.Failure'
+        "500":
+          description: INTERNAL_ERROR
+          schema:
+            $ref: '#/definitions/response.Failure'
+      security:
+      - BearerAuth: []
+      summary: Profilni yangilash
+      tags:
+      - Auth
+securityDefinitions:
+  BearerAuth:
+    description: 'Qiymat: Bearer <access_token>'
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

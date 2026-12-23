@@ -32,6 +32,10 @@ const shutdownTimeout = 15 * time.Second
 // @version      1.0
 // @description  Grantga ariza topshirish va ko'rib chiqish. Xato matnlari tili Accept-Language orqali tanlanadi.
 // @BasePath     /api/v1
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+// @description                 Qiymat: Bearer <access_token>
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx)

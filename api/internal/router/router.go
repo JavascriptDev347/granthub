@@ -57,4 +57,9 @@ func registerAuthRoutes(apiV1 fiber.Router, deps Dependencies) {
 	apiV1.Post("/auth/login", authHandler.Login)
 	apiV1.Post("/auth/refresh", authHandler.Refresh)
 	apiV1.Post("/auth/logout", authHandler.Logout)
+
+	// authenticate routes
+	authenticate := middleware.NewAuthenticate(deps.AuthService)
+	apiV1.Get("/auth/me", authenticate, userHandler.Me)
+	apiV1.Put("/update/me", authenticate, userHandler.Update)
 }

@@ -26,6 +26,11 @@ type ResendOtpRequest struct {
 	Email string `json:"email" validate:"required,email" example:"ali@gmail.com"`
 }
 
+type UpdateUserRequest struct {
+	FullName string `json:"full_name" validate:"required,max=150" example:"Ali Valiyev"`
+	Language string `json:"language" validate:"required,oneof=uz en ru" example:"uz"`
+}
+
 func (r *CreateUserRequest) Normalize() {
 	r.Email = normalizeEmail(r.Email)
 	r.FullName = strings.TrimSpace(r.FullName)
@@ -47,6 +52,11 @@ func (r *ResendOtpRequest) Normalize() {
 
 func (r *RefreshTokenRequest) Normalize() {
 	r.RefreshToken = strings.TrimSpace(r.RefreshToken)
+}
+
+func (r *UpdateUserRequest) Normalize() {
+	r.FullName = strings.TrimSpace(r.FullName)
+	r.Language = strings.TrimSpace(r.Language)
 }
 
 func normalizeEmail(email string) string {
